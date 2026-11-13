@@ -70,7 +70,7 @@ cd bootc
 git checkout <commit-or-branch>
 
 podman build \
-  --build-arg base=ghcr.io/bootc-dev/bink/node:v1.36-fedora-44 \
+  --build-arg base=ghcr.io/bootc-dev/bink/node:v1.36-fedora-45 \
   -t localhost/custom-bootc-node:latest \
   .
 ```
@@ -82,7 +82,7 @@ This compiles bootc from source and installs it into an image derived from the b
 For simpler cases (installing a different package version), write a minimal Containerfile:
 
 ```dockerfile
-FROM ghcr.io/bootc-dev/bink/node:v1.36-fedora-44
+FROM ghcr.io/bootc-dev/bink/node:v1.36-fedora-45
 RUN dnf -y install <your-package>
 ```
 
@@ -168,7 +168,7 @@ Containerfile       ->  bootc OCI image   (bootc-base-imagectl build-rootfs)
 Containerfile.disk  ->  qcow2 disk image  (bcvk to-disk)
 ```
 
-- **Stage 1** (`Containerfile`): Builds a bootc OCI image from `quay.io/fedora/fedora-bootc:44`. Uses `bootc-base-imagectl build-rootfs` with `--install` flags for packages (kubernetes, CRI-O, etc.). Validated with `bootc container lint`.
+- **Stage 1** (`Containerfile`): Builds a bootc OCI image from `quay.io/fedora/fedora-bootc:45`. Uses `bootc-base-imagectl build-rootfs` with `--install` flags for packages (kubernetes, CRI-O, etc.). Validated with `bootc container lint`.
 - **Stage 2** (`Containerfile.disk`): Converts the bootc OCI image to a qcow2 disk using `bcvk to-disk`. The final container image contains only `/disk.qcow2` and `/images.txt`.
 
 > **N.B.** If you need to run `podman build` directly instead of using the Makefile targets, you must pass the required privilege flags:
@@ -190,10 +190,10 @@ Modify `node-images/fedora/Containerfile` to add a COPR repo before the `build-r
 
 ```dockerfile
 RUN dnf -y install 'dnf5-command(copr)' && \
-    dnf -y copr enable <owner>/<project> fedora-44-x86_64
+    dnf -y copr enable <owner>/<project> fedora-45-x86_64
 ```
 
-The COPR architecture string must match the base image (e.g., `fedora-44-x86_64` for Fedora 44).
+The COPR architecture string must match the base image (e.g., `fedora-45-x86_64` for Fedora 45).
 
 Build and test:
 
@@ -232,13 +232,13 @@ Build and test with the same `make` commands as Scenario A.
 Use a multi-stage build to compile the binary and copy it into the node image:
 
 ```dockerfile
-FROM fedora:44 AS custom-build
+FROM fedora:45 AS custom-build
 RUN dnf -y install git golang make
 COPY my-source/ /src
 WORKDIR /src
 RUN make build
 
-FROM ghcr.io/bootc-dev/bink/node:v1.36-fedora-44
+FROM ghcr.io/bootc-dev/bink/node:v1.36-fedora-45
 COPY --from=custom-build /src/my-binary /usr/bin/my-binary
 ```
 
@@ -295,10 +295,10 @@ Variables in `node-images/fedora/Makefile`:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `KUBE_MINOR` | `1.36` | Kubernetes minor version |
-| `FEDORA_VERSION` | `44` | Fedora base version |
+| `FEDORA_VERSION` | `45` | Fedora base version |
 | `DISK_SIZE` | `10G` | VM disk size |
 | `BUILD_MEMORY` | `4G` | Memory for bcvk build |
-| `BOOTC_IMAGE` | `ghcr.io/bootc-dev/bink/node:v1.36-fedora-44` | Bootc OCI image name |
-| `NODE_IMAGE` | `ghcr.io/bootc-dev/bink/node:v1.36-fedora-44-disk` | Disk image name |
-| `NODE_IMAGE_COMPOSEFS` | `ghcr.io/bootc-dev/bink/node:v1.36-fedora-44-disk-composefs` | Composefs disk image name |
+| `BOOTC_IMAGE` | `ghcr.io/bootc-dev/bink/node:v1.36-fedora-45` | Bootc OCI image name |
+| `NODE_IMAGE` | `ghcr.io/bootc-dev/bink/node:v1.36-fedora-45-disk` | Disk image name |
+| `NODE_IMAGE_COMPOSEFS` | `ghcr.io/bootc-dev/bink/node:v1.36-fedora-45-disk-composefs` | Composefs disk image name |
 | `BCVK_EXTRA_ARGS` | (none) | Extra flags for `bcvk to-disk` |
