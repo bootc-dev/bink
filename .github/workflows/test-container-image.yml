@@ -15,12 +15,6 @@ concurrency:
   group: container-image-test-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
-env:
-  BINK_RUNTIME_IMAGES: >-
-    ghcr.io/bootc-dev/bink/cluster:latest
-    ghcr.io/bootc-dev/bink/node:v1.36-fedora-44-disk
-    ghcr.io/bootc-dev/bink/dns:latest
-
 jobs:
   test-container-image:
     runs-on: ubuntu-latest
@@ -29,6 +23,11 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Determine runtime images
+        run: |
+          NODE_IMAGE=$(make -s -C node-images/fedora print-node-image)
+          echo "BINK_RUNTIME_IMAGES=ghcr.io/bootc-dev/bink/cluster:latest ${NODE_IMAGE} ghcr.io/bootc-dev/bink/dns:latest" >> "$GITHUB_ENV"
 
       - name: Set up KVM
         run: |
