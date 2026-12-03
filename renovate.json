@@ -2,5 +2,12 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "local>bootc-dev/infra:renovate-shared-config.json"
+  ],
+  "packageRules": [
+    {
+      "description": "kube-openapi must track the revision selected by the pinned k8s.io/apimachinery. Newer revisions switched schemaconv to structured-merge-diff v7 types, which no longer compile against apimachinery v0.37.x (structured-merge-diff v6). Lift this pin together with the next Kubernetes minor bump (v0.38+).",
+      "matchPackageNames": ["k8s.io/kube-openapi"],
+      "allowedVersions": "/^v0\\.0\\.0-20260721132016-d427ff9ee9ad$/"
+    }
   ]
 }
