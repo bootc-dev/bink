@@ -163,6 +163,9 @@ func runAdd(ctx context.Context, nodeName string, opts *addOptions, labels map[s
 	if err != nil {
 		return fmt.Errorf("ensuring DNS container: %w", err)
 	}
+	if err := dnsMgr.EnsureRegistryEntries(ctx); err != nil {
+		return fmt.Errorf("ensuring registry DNS entries: %w", err)
+	}
 
 	nodeOpts := []node.NodeOption{
 		node.WithNodeImage(opts.nodeImage),

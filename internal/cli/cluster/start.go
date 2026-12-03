@@ -117,6 +117,9 @@ func runStart(ctx context.Context, logger *logrus.Logger, opts *startOptions) er
 		return fmt.Errorf("ensuring DNS container: %w", err)
 	}
 	logger.Infof("DNS server running at %s:53", dnsIP)
+	if err := dnsMgr.EnsureRegistryEntries(ctx); err != nil {
+		return fmt.Errorf("ensuring registry DNS entries: %w", err)
+	}
 	logger.Info("")
 
 	logger.Info("Step 4: Ensuring required images...")

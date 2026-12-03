@@ -16,6 +16,7 @@ import (
 	"github.com/bootc-dev/bink/internal/config"
 	"github.com/bootc-dev/bink/internal/network"
 	"github.com/bootc-dev/bink/internal/podman"
+	"github.com/bootc-dev/bink/internal/registry"
 )
 
 func newStopCmd() *cobra.Command {
@@ -160,6 +161,13 @@ func removeClusterData(logger *logrus.Logger, clusterName string, containers []s
 	// Remove cluster-specific network
 	if clusterName != "" && clusterName != config.DefaultNetworkName {
 		logger.Infof("Removing cluster network: %s...", clusterName)
+		if registryMgr, err := registry.NewManager(); err != nil {
+			logger.Warnf("Failed to create registry manager: %v", err)
+			errors = append(errors, err.Error())
+		} else if err := registryMgr.DisconnectFromNetwork(ctx, clusterName); err != nil {
+			logger.Warnf("Failed to disconnect registries from network: %v", err)
+			errors = append(errors, err.Error())
+		}
 		netMgr, err := network.NewManager()
 		if err != nil {
 			logger.Warnf("Failed to create network manager: %v", err)

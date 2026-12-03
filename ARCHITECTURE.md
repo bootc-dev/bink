@@ -78,7 +78,9 @@ Resources per VM default to 4 vCPUs and 8192 MB RAM, configurable via `--vcpus` 
 
 A shared container registry (`bink-registry`) runs alongside clusters on the Podman bridge network at a static IP (`10.88.0.2:5000`). It is auto-created on first cluster start and shared across all clusters.
 
-VMs reach the registry through passt networking since passt translates VM traffic through the container's network stack, which sits on the Podman bridge. DNS entry `registry.cluster.local` points to `10.88.0.2` via the cluster's dedicated DNS container. CRI-O and containers/registries.conf are configured to trust the registry without TLS.
+VMs reach the registry through passt networking since passt translates VM traffic through the container's network stack, which sits on the Podman bridge. Named clusters run on their own Podman network, and netavark 2.x isolates bridge networks from each other by default, so `bink cluster start` and `bink node add` attach the registry containers to the cluster network as well (preferring a stable address near the top of the subnet, e.g. `10.89.7.254`). DNS entry `registry.cluster.local` (and `auth-registry.cluster.local`) points to the registry's address on the cluster's network via the cluster's dedicated DNS container; for the default cluster this is `10.88.0.2`. `bink cluster stop --remove-data` detaches the registries before removing the network. In named clusters, reference the registry by hostname; the static `10.88.0.x` addresses are not reachable from other networks. Recreating the registry (`bink registry stop`/`start`) drops these attachments for running clusters until the next `bink node add`.
+
+CRI-O and containers/registries.conf are configured to trust the registry without TLS.
 
 The registry survives cluster stops and is only removed via `bink registry stop`. Data is persisted in the `bink-registry-data` volume.
 

@@ -13,6 +13,7 @@ import (
 	"github.com/bootc-dev/bink/internal/config"
 	"github.com/bootc-dev/bink/internal/node"
 	"github.com/bootc-dev/bink/internal/podman"
+	"github.com/bootc-dev/bink/internal/registry"
 	"go.podman.io/podman/v6/libpod/define"
 )
 
@@ -123,14 +124,38 @@ func (m *Manager) createContainer(ctx context.Context) error {
 const dnsLockPath = "/tmp/dns.lock"
 
 func (m *Manager) AddEntry(ctx context.Context, nodeName string) error {
-	nodeIP := node.CalculateClusterIP(m.clusterName, nodeName)
-	newLine := fmt.Sprintf("%s %s %s.%s", nodeIP, nodeName, nodeName, config.ClusterDomain)
+	return m.SetHostEntry(ctx, nodeName, node.CalculateClusterIP(m.clusterName, nodeName))
+}
 
-	logrus.Infof("Adding DNS entry: %s -> %s", nodeName, nodeIP)
-	if err := m.updateHostsFile(ctx, nodeName, newLine); err != nil {
+// EnsureRegistryEntries attaches the shared registries to the cluster network
+// and points their hostnames at the addresses on that network.
+func (m *Manager) EnsureRegistryEntries(ctx context.Context) error {
+	registryMgr, err := registry.NewManager()
+	if err != nil {
+		return fmt.Errorf("creating registry manager: %w", err)
+	}
+	entries, err := registryMgr.ConnectToNetwork(ctx, m.networkName())
+	if err != nil {
+		return fmt.Errorf("connecting registries to network %s: %w", m.networkName(), err)
+	}
+	for _, e := range entries {
+		if err := m.SetHostEntry(ctx, e.Hostname, e.IP); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetHostEntry points name and name.<cluster domain> at ip, replacing any
+// existing entry for name.
+func (m *Manager) SetHostEntry(ctx context.Context, name, ip string) error {
+	newLine := fmt.Sprintf("%s %s %s.%s", ip, name, name, config.ClusterDomain)
+
+	logrus.Infof("Adding DNS entry: %s -> %s", name, ip)
+	if err := m.updateHostsFile(ctx, name, newLine); err != nil {
 		return err
 	}
-	logrus.Infof("DNS entry added: %s -> %s", nodeName, nodeIP)
+	logrus.Infof("DNS entry added: %s -> %s", name, ip)
 	return nil
 }
 
@@ -163,6 +188,10 @@ func (m *Manager) updateHostsFile(ctx context.Context, nodeName, newLine string)
 		current = ""
 	}
 
+	if newLine != "" && hostsEntryUpToDate(current, nodeName, newLine) {
+		return nil
+	}
+
 	var lines []string
 	for _, line := range strings.Split(current, "\n") {
 		fields := strings.Fields(line)
@@ -187,6 +216,23 @@ func (m *Manager) updateHostsFile(ctx context.Context, nodeName, newLine string)
 	}
 
 	return nil
+}
+
+// hostsEntryUpToDate reports whether hosts contains exactly one entry for name
+// and that entry equals line.
+func hostsEntryUpToDate(hosts, name, line string) bool {
+	found := false
+	for _, l := range strings.Split(hosts, "\n") {
+		fields := strings.Fields(l)
+		if len(fields) < 2 || fields[1] != name {
+			continue
+		}
+		if found || l != line {
+			return false
+		}
+		found = true
+	}
+	return found
 }
 
 func (m *Manager) StopContainer(ctx context.Context) error {

@@ -303,12 +303,28 @@ func (m *Manager) UpdateAuthRegistryCredentials(ctx context.Context, username, p
 		return fmt.Errorf("auth registry container %q does not exist", config.AuthRegistryContainerName)
 	}
 
+	attached, err := m.podman.ContainerNetworkIPs(ctx, config.AuthRegistryContainerName)
+	if err != nil {
+		return fmt.Errorf("inspecting auth registry networks: %w", err)
+	}
+
 	if err := m.StopAuthRegistry(ctx); err != nil {
 		return fmt.Errorf("stopping auth registry for credential update: %w", err)
 	}
 
 	if err := m.EnsureAuthRegistry(ctx, username, password); err != nil {
 		return fmt.Errorf("restarting auth registry with new credentials: %w", err)
+	}
+
+	// The recreated container only joins the default network. Reattach it to
+	// the cluster networks, keeping the addresses the cluster DNS points at.
+	for networkName, ip := range attached {
+		if networkName == config.DefaultNetworkName {
+			continue
+		}
+		if _, err := m.connectContainer(ctx, config.AuthRegistryContainerName, networkName, net.ParseIP(ip).To4()); err != nil {
+			return fmt.Errorf("reconnecting auth registry to network %s: %w", networkName, err)
+		}
 	}
 
 	logrus.Infof("Auth registry credentials updated for user %q", username)
@@ -369,6 +385,158 @@ func (m *Manager) AuthRegistryInfo(ctx context.Context) (*AuthRegistryStatus, er
 
 	info.Running = status == define.ContainerStateRunning.String()
 	return info, nil
+}
+
+// HostEntry maps a registry hostname to the address it is reachable at on a
+// specific network.
+type HostEntry struct {
+	Hostname string
+	IP       string
+}
+
+type registryEndpoint struct {
+	container string
+	hostname  string
+}
+
+func registryEndpoints() []registryEndpoint {
+	return []registryEndpoint{
+		{container: config.RegistryContainerName, hostname: config.RegistryHostname},
+		{container: config.AuthRegistryContainerName, hostname: config.AuthRegistryHostname},
+	}
+}
+
+// ConnectToNetwork attaches every existing registry container to networkName
+// and returns the address of each registry on that network.
+//
+// Netavark 2.x isolates bridge networks from each other by default, so nodes on
+// a per-cluster network cannot reach the registries' addresses on the default
+// network. Attaching the registries directly avoids cross-network traffic.
+func (m *Manager) ConnectToNetwork(ctx context.Context, networkName string) ([]HostEntry, error) {
+	subnet, err := m.podman.NetworkInspect(ctx, networkName, "{{range .Subnets}}{{.Subnet}}{{end}}")
+	if err != nil {
+		return nil, fmt.Errorf("inspecting network %s: %w", networkName, err)
+	}
+
+	var entries []HostEntry
+	for i, ep := range registryEndpoints() {
+		exists, err := m.podman.ContainerExists(ctx, ep.container)
+		if err != nil {
+			return nil, fmt.Errorf("checking %s: %w", ep.container, err)
+		}
+		if !exists {
+			continue
+		}
+		status, err := m.podman.ContainerStatus(ctx, ep.container)
+		if err != nil {
+			return nil, fmt.Errorf("checking %s status: %w", ep.container, err)
+		}
+		if status != define.ContainerStateRunning.String() {
+			logrus.Warnf("%s is %s, not connecting it to network %s", ep.container, status, networkName)
+			continue
+		}
+
+		ip, err := m.connectContainer(ctx, ep.container, networkName, preferredRegistryIP(subnet, i))
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, HostEntry{Hostname: ep.hostname, IP: ip})
+	}
+	return entries, nil
+}
+
+func (m *Manager) connectContainer(ctx context.Context, container, networkName string, preferred net.IP) (string, error) {
+	ip, err := m.podman.ContainerNetworkIP(ctx, container, networkName)
+	if err != nil {
+		return "", fmt.Errorf("inspecting %s: %w", container, err)
+	}
+	if ip != "" {
+		return ip, nil
+	}
+
+	logrus.Infof("Connecting %s to network %s", container, networkName)
+	connectErr := m.podman.NetworkConnect(ctx, networkName, container, preferred)
+	if connectErr != nil && preferred != nil {
+		logrus.Warnf("Failed to connect %s with address %s, retrying with a dynamic address: %v",
+			container, preferred, connectErr)
+		connectErr = m.podman.NetworkConnect(ctx, networkName, container, nil)
+	}
+
+	// A concurrent bink invocation may have connected the container already.
+	ip, err = m.podman.ContainerNetworkIP(ctx, container, networkName)
+	if err != nil {
+		return "", fmt.Errorf("inspecting %s: %w", container, err)
+	}
+	if ip == "" {
+		if connectErr != nil {
+			return "", connectErr
+		}
+		return "", fmt.Errorf("%s has no address on network %s", container, networkName)
+	}
+	return ip, nil
+}
+
+// DisconnectFromNetwork detaches every existing registry container from
+// networkName so the network can be removed.
+func (m *Manager) DisconnectFromNetwork(ctx context.Context, networkName string) error {
+	if networkName == config.DefaultNetworkName {
+		return nil
+	}
+
+	var errs []error
+	for _, ep := range registryEndpoints() {
+		exists, err := m.podman.ContainerExists(ctx, ep.container)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("checking %s: %w", ep.container, err))
+			continue
+		}
+		if !exists {
+			continue
+		}
+		ip, err := m.podman.ContainerNetworkIP(ctx, ep.container, networkName)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("inspecting %s: %w", ep.container, err))
+			continue
+		}
+		if ip == "" {
+			continue
+		}
+		logrus.Infof("Disconnecting %s from network %s", ep.container, networkName)
+		if err := m.podman.NetworkDisconnect(ctx, networkName, ep.container); err != nil && !isPodmanNotFound(err) {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// preferredRegistryIP picks a stable address for a registry near the top of an
+// IPv4 subnet, away from podman's sequential allocations at the bottom. The
+// index selects the slot counting down from the last usable address. It
+// returns nil when no suitable address exists.
+func preferredRegistryIP(subnet string, index int) net.IP {
+	_, ipnet, err := net.ParseCIDR(subnet)
+	if err != nil {
+		return nil
+	}
+	base := ipnet.IP.To4()
+	if base == nil {
+		return nil
+	}
+	ones, bits := ipnet.Mask.Size()
+	hostBits := bits - ones
+	// Require room for network, gateway, broadcast and some dynamic addresses.
+	if hostBits < 4 || hostBits > 31 {
+		return nil
+	}
+	size := uint64(1) << hostBits
+	if index < 0 || uint64(index) > size/2-2 {
+		return nil
+	}
+	offset := size - 2 - uint64(index)
+
+	n := uint64(base[0])<<24 | uint64(base[1])<<16 | uint64(base[2])<<8 | uint64(base[3])
+	n += offset
+	return net.IPv4(byte(n>>24), byte(n>>16), byte(n>>8), byte(n)).To4()
 }
 
 func isPodmanNotFound(err error) bool {

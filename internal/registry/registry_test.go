@@ -174,3 +174,36 @@ func TestGenerateHtpasswd(t *testing.T) {
 	g.Expect(username).To(Equal("test-user"))
 	g.Expect(bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte("test-password"))).To(Succeed())
 }
+
+func TestPreferredRegistryIP(t *testing.T) {
+	tests := []struct {
+		name   string
+		subnet string
+		index  int
+		want   string
+	}{
+		{name: "first slot /24", subnet: "10.89.7.0/24", index: 0, want: "10.89.7.254"},
+		{name: "second slot /24", subnet: "10.89.7.0/24", index: 1, want: "10.89.7.253"},
+		{name: "first slot /16", subnet: "10.88.0.0/16", index: 0, want: "10.88.255.254"},
+		{name: "unaligned subnet", subnet: "10.89.7.17/24", index: 0, want: "10.89.7.254"},
+		{name: "small subnet /28", subnet: "192.168.1.16/28", index: 1, want: "192.168.1.29"},
+		{name: "too small", subnet: "192.168.1.0/30"},
+		{name: "index out of upper half", subnet: "192.168.1.16/28", index: 7},
+		{name: "negative index", subnet: "10.89.7.0/24", index: -1},
+		{name: "ipv6", subnet: "fd00::/64"},
+		{name: "empty", subnet: ""},
+		{name: "invalid", subnet: "not-a-subnet"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := NewWithT(t)
+			got := preferredRegistryIP(tt.subnet, tt.index)
+			if tt.want == "" {
+				g.Expect(got).To(BeNil())
+				return
+			}
+			g.Expect(got.String()).To(Equal(tt.want))
+		})
+	}
+}

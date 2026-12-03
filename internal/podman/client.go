@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -174,6 +175,12 @@ func (c *Client) NetworkInspect(ctx context.Context, name, format string) (strin
 	// Handle format strings
 	switch format {
 	case "{{range .Subnets}}{{.Subnet}}{{end}}":
+		// Prefer IPv4 on dual-stack networks.
+		for _, s := range report.Subnets {
+			if s.Subnet.IP.To4() != nil {
+				return s.Subnet.String(), nil
+			}
+		}
 		if len(report.Subnets) > 0 {
 			return report.Subnets[0].Subnet.String(), nil
 		}
@@ -201,6 +208,83 @@ func (c *Client) NetworkRemove(ctx context.Context, name string) error {
 
 	logrus.Infof("Network '%s' removed successfully", name)
 	return nil
+}
+
+// NetworkConnect attaches a container to a network. staticIP may be nil to let
+// podman allocate an address.
+func (c *Client) NetworkConnect(ctx context.Context, networkName, container string, staticIP net.IP) error {
+	if err := c.ensureConnection(); err != nil {
+		return err
+	}
+
+	opts := &nettypes.PerNetworkOptions{}
+	if staticIP != nil {
+		opts.StaticIPs = []net.IP{staticIP}
+	}
+
+	logrus.Debugf("Connecting container '%s' to network '%s'", container, networkName)
+	if err := network.Connect(c.withCtx(ctx), networkName, container, opts); err != nil {
+		return fmt.Errorf("connecting %s to network %s: %w", container, networkName, err)
+	}
+	return nil
+}
+
+// NetworkDisconnect detaches a container from a network.
+func (c *Client) NetworkDisconnect(ctx context.Context, networkName, container string) error {
+	if err := c.ensureConnection(); err != nil {
+		return err
+	}
+
+	logrus.Debugf("Disconnecting container '%s' from network '%s'", container, networkName)
+	opts := new(network.DisconnectOptions).WithForce(true)
+	if err := network.Disconnect(c.withCtx(ctx), networkName, container, opts); err != nil {
+		return fmt.Errorf("disconnecting %s from network %s: %w", container, networkName, err)
+	}
+	return nil
+}
+
+// ContainerNetworkIPs returns the IPv4 address of a container on every network
+// it is attached to, keyed by network name.
+func (c *Client) ContainerNetworkIPs(ctx context.Context, container string) (map[string]string, error) {
+	if err := c.ensureConnection(); err != nil {
+		return nil, err
+	}
+
+	data, err := containers.Inspect(c.withCtx(ctx), container, nil)
+	if err != nil {
+		return nil, err
+	}
+	ips := map[string]string{}
+	if data.NetworkSettings == nil {
+		return ips, nil
+	}
+	for name, settings := range data.NetworkSettings.Networks {
+		if settings != nil && settings.IPAddress != "" {
+			ips[name] = settings.IPAddress
+		}
+	}
+	return ips, nil
+}
+
+// ContainerNetworkIP returns the IPv4 address of a container on the given
+// network, or an empty string if the container is not attached to it.
+func (c *Client) ContainerNetworkIP(ctx context.Context, container, networkName string) (string, error) {
+	if err := c.ensureConnection(); err != nil {
+		return "", err
+	}
+
+	data, err := containers.Inspect(c.withCtx(ctx), container, nil)
+	if err != nil {
+		return "", err
+	}
+	if data.NetworkSettings == nil {
+		return "", nil
+	}
+	settings, ok := data.NetworkSettings.Networks[networkName]
+	if !ok || settings == nil {
+		return "", nil
+	}
+	return settings.IPAddress, nil
 }
 
 func (c *Client) ContainerExists(ctx context.Context, name string) (bool, error) {
