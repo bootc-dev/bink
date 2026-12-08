@@ -2,5 +2,14 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "local>bootc-dev/infra:renovate-shared-config.json"
+  ],
+  "packageRules": [
+    {
+      "description": "k8s.io/kube-openapi and k8s.io/utils have no version tags and follow k8s.io/apimachinery; let k8s.io/* bumps move them via go mod tidy.",
+      "matchDatasources": ["go"],
+      "matchUpdateTypes": ["digest"],
+      "matchPackageNames": ["k8s.io/kube-openapi{/,}**", "k8s.io/utils{/,}**"],
+      "enabled": false
+    }
   ]
 }
