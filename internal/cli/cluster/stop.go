@@ -77,6 +77,9 @@ func runStop(ctx context.Context, logger *logrus.Logger, force, removeData bool)
 
 	if len(containers) == 0 {
 		logger.Info("No cluster nodes found")
+		// A previous stop may have removed the nodes but failed to detach
+		// the registries, so retry the detach.
+		detachRegistries(ctx, logger, clusterName)
 		return nil
 	}
 
@@ -106,13 +109,7 @@ func runStop(ctx context.Context, logger *logrus.Logger, force, removeData bool)
 	logger.Info("")
 	logger.Info("✅ All cluster nodes stopped and removed")
 
-	if clusterName != config.DefaultNetworkName {
-		if registryMgr, err := registry.NewManager(); err != nil {
-			logger.Warnf("Failed to create registry manager: %v", err)
-		} else if err := registryMgr.DisconnectFromNetwork(ctx, clusterName); err != nil {
-			logger.Warnf("Failed to disconnect registries from network %s: %v", clusterName, err)
-		}
-	}
+	detachRegistries(ctx, logger, clusterName)
 
 	if removeData {
 		logger.Info("")
@@ -131,6 +128,22 @@ func runStop(ctx context.Context, logger *logrus.Logger, force, removeData bool)
 	}
 
 	return nil
+}
+
+// detachRegistries disconnects the shared registries from a named cluster's
+// network. Failures are logged and not fatal.
+func detachRegistries(ctx context.Context, logger *logrus.Logger, clusterName string) {
+	if clusterName == config.DefaultNetworkName {
+		return
+	}
+	registryMgr, err := registry.NewManager()
+	if err != nil {
+		logger.Warnf("Failed to create registry manager: %v", err)
+		return
+	}
+	if err := registryMgr.DisconnectFromNetwork(ctx, clusterName); err != nil {
+		logger.Warnf("Failed to disconnect registries from network %s: %v", clusterName, err)
+	}
 }
 
 func removeClusterData(logger *logrus.Logger, clusterName string, containers []string) error {
