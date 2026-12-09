@@ -244,7 +244,8 @@ func (c *Client) NetworkDisconnect(ctx context.Context, networkName, container s
 }
 
 // ContainerNetworkIPs returns the IPv4 address of a container on every network
-// it is attached to, keyed by network name.
+// it is attached to, keyed by network name. A stopped container stays attached
+// to its networks without an address, so the value may be an empty string.
 func (c *Client) ContainerNetworkIPs(ctx context.Context, container string) (map[string]string, error) {
 	if err := c.ensureConnection(); err != nil {
 		return nil, err
@@ -259,9 +260,11 @@ func (c *Client) ContainerNetworkIPs(ctx context.Context, container string) (map
 		return ips, nil
 	}
 	for name, settings := range data.NetworkSettings.Networks {
-		if settings != nil && settings.IPAddress != "" {
-			ips[name] = settings.IPAddress
+		ip := ""
+		if settings != nil {
+			ip = settings.IPAddress
 		}
+		ips[name] = ip
 	}
 	return ips, nil
 }
