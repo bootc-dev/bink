@@ -9,12 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/bootc-dev/bink/internal/config"
+	"github.com/bootc-dev/bink/internal/podman/podmantest"
 	. "github.com/onsi/gomega"
 	"go.podman.io/podman/v6/libpod/define"
 	"go.podman.io/podman/v6/pkg/errorhandling"
@@ -244,46 +243,34 @@ func TestDisconnectFromNetwork(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			g := NewWithT(t)
 
-			var mu sync.Mutex
 			var detached []string
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				path := r.URL.Path
-				switch {
-				case strings.HasSuffix(path, "/_ping"):
-					w.Header().Set("Libpod-API-Version", "5.5.2")
-				case strings.HasSuffix(path, "/disconnect"):
-					parts := strings.Split(path, "/")
-					var req struct{ Container string }
-					_ = json.NewDecoder(r.Body).Decode(&req)
-					mu.Lock()
-					defer mu.Unlock()
-					if parts[len(parts)-2] == clusterNetwork {
-						detached = append(detached, req.Container)
-					}
-				case strings.HasSuffix(path, "/exists"), strings.HasSuffix(path, "/json"):
-					parts := strings.Split(path, "/")
-					nets, ok := tt.networks[parts[len(parts)-2]]
-					if !ok {
-						w.WriteHeader(http.StatusNotFound)
-						return
-					}
-					if strings.HasSuffix(path, "/exists") {
-						w.WriteHeader(http.StatusNoContent)
-						return
-					}
-					settings := map[string]any{}
-					for _, n := range nets {
-						settings[n] = map[string]any{"IPAddress": ""}
-					}
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"NetworkSettings": map[string]any{"Networks": settings},
-					})
-				default:
-					w.WriteHeader(http.StatusNotFound)
+			srv := podmantest.New(t)
+			srv.Handle("", "networks", "disconnect", func(w http.ResponseWriter, r *http.Request, network string) {
+				var req struct{ Container string }
+				_ = json.NewDecoder(r.Body).Decode(&req)
+				if network == clusterNetwork {
+					detached = append(detached, req.Container)
 				}
-			}))
-			t.Cleanup(srv.Close)
-			t.Setenv("CONTAINER_HOST", "tcp://"+strings.TrimPrefix(srv.URL, "http://"))
+			})
+			srv.Handle("", "containers", "exists", func(w http.ResponseWriter, r *http.Request, name string) {
+				if _, ok := tt.networks[name]; !ok {
+					podmantest.NotFound(w)
+					return
+				}
+				podmantest.NoContent(w)
+			})
+			srv.Handle("", "containers", "json", func(w http.ResponseWriter, r *http.Request, name string) {
+				nets, ok := tt.networks[name]
+				if !ok {
+					podmantest.NotFound(w)
+					return
+				}
+				attached := map[string]string{}
+				for _, n := range nets {
+					attached[n] = ""
+				}
+				podmantest.JSON(w, podmantest.Inspect("exited", attached))
+			})
 
 			mgr, err := NewManager()
 			g.Expect(err).ToNot(HaveOccurred())
