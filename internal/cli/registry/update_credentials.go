@@ -6,7 +6,9 @@ package registry
 import (
 	"fmt"
 
+	"github.com/bootc-dev/bink/internal/dns"
 	registrypkg "github.com/bootc-dev/bink/internal/registry"
+	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
 
@@ -36,8 +38,21 @@ func newUpdateCredentialsCmd() *cobra.Command {
 				return fmt.Errorf("creating registry manager: %w", err)
 			}
 
-			if err := mgr.UpdateAuthRegistryCredentials(cmd.Context(), registryUser, registryPassword); err != nil {
+			networks, err := mgr.UpdateAuthRegistryCredentials(cmd.Context(), registryUser, registryPassword)
+			if err != nil {
 				return fmt.Errorf("updating auth registry credentials: %w", err)
+			}
+
+			// The registry address on a cluster network can change when it
+			// is recreated, so refresh the cluster DNS records.
+			for _, network := range networks {
+				dnsMgr, err := dns.NewManager(network)
+				if err == nil {
+					err = dnsMgr.EnsureRegistryEntries(cmd.Context())
+				}
+				if err != nil {
+					logrus.Warnf("Failed to refresh registry DNS entries for cluster %s: %v", network, err)
+				}
 			}
 
 			return nil

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -290,45 +291,76 @@ func (m *Manager) createAuthContainer(ctx context.Context, username, password st
 	return nil
 }
 
-func (m *Manager) UpdateAuthRegistryCredentials(ctx context.Context, username, password string) error {
+// UpdateAuthRegistryCredentials recreates the auth registry with new
+// credentials and reattaches it to the cluster networks it was on. It returns
+// those networks so callers can refresh the cluster DNS records, since the
+// address may change if the previous one could not be preserved.
+func (m *Manager) UpdateAuthRegistryCredentials(ctx context.Context, username, password string) ([]string, error) {
 	if err := ValidateAuthCredentials(username, password); err != nil {
-		return err
+		return nil, err
 	}
 
 	exists, err := m.podman.ContainerExists(ctx, config.AuthRegistryContainerName)
 	if err != nil {
-		return fmt.Errorf("checking auth registry container: %w", err)
+		return nil, fmt.Errorf("checking auth registry container: %w", err)
 	}
 	if !exists {
-		return fmt.Errorf("auth registry container %q does not exist", config.AuthRegistryContainerName)
+		return nil, fmt.Errorf("auth registry container %q does not exist", config.AuthRegistryContainerName)
 	}
 
+	// An exited container stays attached to its networks without an address,
+	// so the membership is kept even when the IP is empty.
 	attached, err := m.podman.ContainerNetworkIPs(ctx, config.AuthRegistryContainerName)
 	if err != nil {
-		return fmt.Errorf("inspecting auth registry networks: %w", err)
+		return nil, fmt.Errorf("inspecting auth registry networks: %w", err)
 	}
 
 	if err := m.StopAuthRegistry(ctx); err != nil {
-		return fmt.Errorf("stopping auth registry for credential update: %w", err)
+		return nil, fmt.Errorf("stopping auth registry for credential update: %w", err)
 	}
 
 	if err := m.EnsureAuthRegistry(ctx, username, password); err != nil {
-		return fmt.Errorf("restarting auth registry with new credentials: %w", err)
+		return nil, fmt.Errorf("restarting auth registry with new credentials: %w", err)
 	}
 
 	// The recreated container only joins the default network. Reattach it to
 	// the cluster networks, keeping the addresses the cluster DNS points at.
+	var reattached []string
 	for networkName, ip := range attached {
 		if networkName == config.DefaultNetworkName {
 			continue
 		}
-		if _, err := m.connectContainer(ctx, config.AuthRegistryContainerName, networkName, net.ParseIP(ip).To4()); err != nil {
-			return fmt.Errorf("reconnecting auth registry to network %s: %w", networkName, err)
+		preferred := net.ParseIP(ip).To4()
+		if preferred == nil {
+			preferred, err = m.defaultRegistryIP(ctx, config.AuthRegistryContainerName, networkName)
+			if err != nil {
+				return nil, err
+			}
 		}
+		if _, err := m.connectContainer(ctx, config.AuthRegistryContainerName, networkName, preferred); err != nil {
+			return nil, fmt.Errorf("reconnecting auth registry to network %s: %w", networkName, err)
+		}
+		reattached = append(reattached, networkName)
 	}
+	sort.Strings(reattached)
 
 	logrus.Infof("Auth registry credentials updated for user %q", username)
-	return nil
+	return reattached, nil
+}
+
+// defaultRegistryIP returns the address ConnectToNetwork would prefer for a
+// registry container on networkName, or nil if none can be derived.
+func (m *Manager) defaultRegistryIP(ctx context.Context, container, networkName string) (net.IP, error) {
+	subnet, err := m.podman.NetworkInspect(ctx, networkName, "{{range .Subnets}}{{.Subnet}}{{end}}")
+	if err != nil {
+		return nil, fmt.Errorf("inspecting network %s: %w", networkName, err)
+	}
+	for i, ep := range registryEndpoints() {
+		if ep.container == container {
+			return preferredRegistryIP(subnet, i), nil
+		}
+	}
+	return nil, nil
 }
 
 func (m *Manager) StopAuthRegistry(ctx context.Context) error {
