@@ -16,6 +16,7 @@ RUN /usr/libexec/bootc-base-imagectl build-rootfs \
     --install kubernetes${KUBE_MINOR}-client \
     --install cri-o${KUBE_MINOR} \
     --install containers-common \
+    --install podman \
     --install qemu-guest-agent \
     --install bind-utils \
     --install iputils \

@@ -7,6 +7,7 @@ BUILD_MEMORY ?= 4G
 BUILD_LOG_DIR ?= /tmp/bcvk-logs
 BCVK_EXTRA_ARGS ?=
 BCVK_REF ?= main
+BOOTC_BACKEND ?= ostree
 
 IMAGE_TAG ?= v$(KUBE_MINOR)-fedora-$(FEDORA_VERSION)
 REGISTRY ?= ghcr.io/bootc-dev/bink
@@ -61,6 +62,7 @@ build-disk-image:
 		--build-arg BOOTC_DIGEST="$$BOOTC_DIGEST" \
 		--build-arg BCVK_EXTRA_ARGS="$(BCVK_EXTRA_ARGS)" \
 		--build-arg BCVK_REF="$(BCVK_REF)" \
+		--build-arg BOOTC_BACKEND="$(BOOTC_BACKEND)" \
 		-t $(NODE_IMAGE) \
 		-f Containerfile.disk \
 		.
@@ -69,7 +71,7 @@ build-disk-image:
 	@echo "This image can be used with: bink cluster start --node-image $(NODE_IMAGE)"
 
 build-disk-image-composefs:
-	$(MAKE) build-disk-image BCVK_EXTRA_ARGS="--composefs-backend" NODE_IMAGE="$(NODE_IMAGE_COMPOSEFS)"
+	$(MAKE) build-disk-image BOOTC_BACKEND=composefs BCVK_EXTRA_ARGS="--composefs-backend" NODE_IMAGE="$(NODE_IMAGE_COMPOSEFS)"
 
 print-image-tag:
 	@echo $(IMAGE_TAG)
@@ -106,4 +108,5 @@ help:
 	@echo "  BUILD_MEMORY     - Memory for bcvk build (default: $(BUILD_MEMORY))"
 	@echo "  BUILD_LOG_DIR    - Host path to collect bcvk logs (default: none)"
 	@echo "  BCVK_EXTRA_ARGS  - Extra arguments passed to bcvk to-disk (default: none)"
+	@echo "  BOOTC_BACKEND    - Backend recorded in the bink.bootc-backend label (default: $(BOOTC_BACKEND))"
 	@echo "  BCVK_REF         - Git commit/tag to build bcvk from source (default: $(BCVK_REF))"

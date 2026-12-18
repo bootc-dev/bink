@@ -59,14 +59,14 @@ func newStartCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.nodeName, "node-name", "node1", "Name for the control plane node")
 	cmd.Flags().StringVar(&opts.nodeImage, "node-image", config.DefaultNodeImage, "Container image containing base VM images")
 	cmd.Flags().IntVar(&opts.apiPort, "api-port", 0, "API server port to expose (0 = auto-assign random port)")
-	cmd.Flags().IntVar(&opts.memory, "memory", 0, "VM memory in MB (0 = use role default: 1900 for control-plane, 768 for worker)")
+	cmd.Flags().IntVar(&opts.memory, "memory", 0, "VM memory in MB (0 = use role default: 1900 for control-plane, 768 for worker; 2000 for control-plane on composefs images)")
 	cmd.Flags().IntVar(&opts.maxMemory, "max-memory", 0, "VM max memory in MB for balloon (0 = use role default: 4096 for control-plane, 2048 for worker)")
 	cmd.Flags().StringVar(&opts.exposePath, "expose", "", "Expose API and save kubeconfig to PATH after cluster is up")
 	cmd.Flags().BoolVar(&opts.hostNetworkPopulator, "host-network-populator", false, "Use host networking for the image populator container (fixes DNS in nested podman)")
 	cmd.Flags().StringVar(&opts.targetImgRef, "target-imgref", "", "Override the bootc image reference tracked by the VM (e.g., registry.cluster.local:5000/node:latest)")
 	cmd.Flags().StringVar(&opts.registryUser, "registry-user", "", "Username for the authenticated registry")
 	cmd.Flags().StringVar(&opts.registryPassword, "registry-password", "", "Password for the authenticated registry")
-	cmd.Flags().StringVar(&opts.bootFirmware, "boot-firmware", "", "Boot firmware for the VM (uefi or bios, default: bios)")
+	cmd.Flags().StringVar(&opts.bootFirmware, "boot-firmware", "", "Boot firmware for the VM (uefi or bios, default: bios, or uefi for composefs images)")
 
 	return cmd
 }
@@ -152,6 +152,14 @@ func runStart(ctx context.Context, logger *logrus.Logger, opts *startOptions) er
 	logger.Infof("Step 6: Creating control plane node (%s)...", opts.nodeName)
 	logger.Infof("Node image: %s", opts.nodeImage)
 
+	backend, err := cluster.GetBootcBackendFromImage(ctx, podmanClient, opts.nodeImage)
+	if err != nil {
+		return fmt.Errorf("getting bootc backend: %w", err)
+	}
+	if backend != "" {
+		logger.Infof("Bootc backend: %s", backend)
+	}
+
 	// Convert 0 to -1 for auto-assign (to distinguish from unset)
 	apiPort := opts.apiPort
 	if apiPort == 0 {
@@ -159,6 +167,7 @@ func runStart(ctx context.Context, logger *logrus.Logger, opts *startOptions) er
 	}
 
 	controlPlane, err := node.New(opts.nodeName, true,
+		node.WithBootcBackend(backend),
 		node.WithNodeImage(opts.nodeImage),
 		node.WithClusterName(clusterName),
 		node.WithAPIPort(apiPort),

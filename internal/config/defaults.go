@@ -24,8 +24,12 @@ const (
 	DefaultControlPlaneMaxMemory = 4096
 	DefaultWorkerMemory          = 768
 	DefaultWorkerMaxMemory       = 2048
-	DefaultVCPUs                 = 2
-	DefaultDiskSize              = "10G"
+
+	BackendComposefs            = "composefs"
+	ComposefsControlPlaneMemory = 2000
+	ComposefsBootFirmware       = "uefi"
+	DefaultVCPUs                = 2
+	DefaultDiskSize             = "10G"
 
 	DefaultSSHPort      = 2222
 	DefaultSSHUser      = "core"
@@ -60,6 +64,7 @@ const (
 	LabelComponent      = "bink.component"
 	LabelKubeadmVersion = "bink.kubeadm-version"
 	LabelNodeImage      = "bink.node-image"
+	LabelBootcBackend   = "bink.bootc-backend"
 
 	ContainerNamePrefix = "k8s-"
 
