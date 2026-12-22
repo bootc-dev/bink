@@ -3,7 +3,7 @@ ARG FEDORA_VERSION=45
 FROM quay.io/fedora/fedora:${FEDORA_VERSION} AS builder
 
 # Install Go and required C libraries for Podman bindings
-RUN dnf install -y \
+RUN dnf install -y --setopt=install_weak_deps=0 \
     golang \
     git \
     gpgme-devel \
@@ -34,10 +34,15 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # Runtime image with just the binary and required C runtime libraries
 FROM quay.io/fedora/fedora-minimal:${FEDORA_VERSION}
 
-RUN dnf install -y \
+# List the weak dependencies we do need: crun and fuse-overlayfs for Podman
+# (fuse-overlayfs if its storage is not on a volume), diffutils for kubectl diff.
+RUN dnf install -y --setopt=install_weak_deps=0 \
     gpgme \
     podman \
+    crun \
+    fuse-overlayfs \
     kubernetes-client \
+    diffutils \
     && dnf clean all
 
 COPY --from=builder /output/bink /usr/local/bin/bink
