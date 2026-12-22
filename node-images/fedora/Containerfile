@@ -3,7 +3,7 @@ FROM quay.io/fedora/fedora-bootc:${FEDORA_VERSION} AS builder
 
 ARG FEDORA_VERSION
 ARG KUBE_MINOR=1.36
-RUN dnf -y install 'dnf5-command(copr)' && \
+RUN dnf -y install --setopt=install_weak_deps=0 'dnf5-command(copr)' && \
     dnf -y copr enable rhcontainerbot/bootc fedora-${FEDORA_VERSION}-x86_64
 # bcvk runs podman inside this image to install the disk image. bootc only
 # recommends podman, and weak dependencies are not installed here.
