@@ -1,7 +1,7 @@
 ARG FEDORA_VERSION=45
 FROM registry.fedoraproject.org/fedora-minimal:${FEDORA_VERSION}
 
-RUN microdnf install -y dnsmasq && microdnf clean all
+RUN microdnf install -y --setopt=install_weak_deps=0 dnsmasq && microdnf clean all
 
 RUN mkdir -p /var/lib/dnsmasq /etc/dnsmasq.d
 
