@@ -83,7 +83,7 @@ For simpler cases (installing a different package version), write a minimal Cont
 
 ```dockerfile
 FROM ghcr.io/bootc-dev/bink/node:v1.36-fedora-45
-RUN dnf -y install <your-package>
+RUN dnf -y install --setopt=install_weak_deps=0 <your-package>
 ```
 
 Build it:
@@ -189,7 +189,7 @@ Containerfile.disk  ->  qcow2 disk image  (bcvk to-disk)
 Modify `node-images/fedora/Containerfile` to add a COPR repo before the `build-rootfs` command:
 
 ```dockerfile
-RUN dnf -y install 'dnf5-command(copr)' && \
+RUN dnf -y install --setopt=install_weak_deps=0 'dnf5-command(copr)' && \
     dnf -y copr enable <owner>/<project> fedora-45-x86_64
 ```
 
@@ -220,7 +220,7 @@ Copy the RPM into the build context and install it into the target rootfs after 
 COPY my-package.rpm /tmp/my-package.rpm
 
 # After the build-rootfs RUN instruction:
-RUN dnf --installroot=/target-rootfs install -y /tmp/my-package.rpm
+RUN dnf --installroot=/target-rootfs install -y --setopt=install_weak_deps=0 /tmp/my-package.rpm
 ```
 
 The `--installroot=/target-rootfs` flag is required because `build-rootfs` assembles the filesystem at `/target-rootfs`, not in the builder's own root.
@@ -233,7 +233,7 @@ Use a multi-stage build to compile the binary and copy it into the node image:
 
 ```dockerfile
 FROM fedora:45 AS custom-build
-RUN dnf -y install git golang make
+RUN dnf -y install --setopt=install_weak_deps=0 git golang make
 COPY my-source/ /src
 WORKDIR /src
 RUN make build
