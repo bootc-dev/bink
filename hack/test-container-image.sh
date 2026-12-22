@@ -26,6 +26,19 @@ run_test() {
     echo "  Testing mode: ${mode}"
     echo "=========================================="
 
+    remove_nested_container() {
+        if [ -n "${nested_container}" ]; then
+            podman rm -f "${nested_container}"
+        fi
+    }
+
+    cleanup() {
+        echo "--- Cleaning up ${cluster_name} ---"
+        "${bink_args[@]}" cluster stop --remove-data --cluster-name "${cluster_name}" || true
+        rm -f "kubeconfig-${cluster_name}"
+        remove_nested_container 2>/dev/null || true
+    }
+
     bink_args=()
     case "${mode}" in
         socket)
@@ -36,9 +49,12 @@ run_test() {
                 -v "$(pwd):/output"
                 "${BINK_IMAGE}"
             )
+            trap cleanup EXIT
             ;;
         nested)
             nested_container="bink-nested-${cluster_name}"
+            bink_args=(podman exec "${nested_container}" bink)
+            trap cleanup EXIT
             cache_mount=()
             if [ -n "${IMAGE_CACHE_DIR}" ] && [ -d "${IMAGE_CACHE_DIR}" ]; then
                 cache_mount=(-v "${IMAGE_CACHE_DIR}:/cache:ro")
@@ -64,23 +80,12 @@ run_test() {
                 echo "Images available in nested podman:"
                 podman exec "${nested_container}" podman images --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}"
             fi
-            bink_args=(podman exec "${nested_container}" bink)
             ;;
         *)
             echo "Unknown mode: ${mode}"
             exit 1
             ;;
     esac
-
-    cleanup() {
-        echo "--- Cleaning up ${cluster_name} ---"
-        "${bink_args[@]}" cluster stop --remove-data --cluster-name "${cluster_name}" || true
-        rm -f "kubeconfig-${cluster_name}"
-        if [ -n "${nested_container}" ]; then
-            podman rm -f "${nested_container}" 2>/dev/null || true
-        fi
-    }
-    trap cleanup EXIT
 
     echo "--- bink --help ---"
     "${bink_args[@]}" --help
@@ -102,6 +107,7 @@ run_test() {
     echo "--- bink cluster stop ---"
     "${bink_args[@]}" cluster stop --remove-data --cluster-name "${cluster_name}"
     rm -f "kubeconfig-${cluster_name}"
+    remove_nested_container
 
     trap - EXIT
     echo "=== Mode ${mode}: PASSED ==="
