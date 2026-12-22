@@ -111,7 +111,24 @@ func WithClusterImagesVolume(volumeName string) NodeOption {
 
 func WithBootFirmware(firmware string) NodeOption {
 	return func(n *Node) error {
-		n.BootFirmware = firmware
+		if firmware != "" {
+			n.BootFirmware = firmware
+		}
+		return nil
+	}
+}
+
+// WithBootcBackend applies defaults for the given bootc backend. It must be
+// passed before options that set the same fields so explicit values win.
+func WithBootcBackend(backend string) NodeOption {
+	return func(n *Node) error {
+		if backend != config.BackendComposefs {
+			return nil
+		}
+		n.BootFirmware = config.ComposefsBootFirmware
+		if n.IsControlPlane {
+			n.Memory = config.ComposefsControlPlaneMemory
+		}
 		return nil
 	}
 }

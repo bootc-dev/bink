@@ -42,8 +42,10 @@ FROM scratch
 ARG KUBE_MINOR=1.36
 ARG BOOTC_IMAGE
 ARG BOOTC_DIGEST
+ARG BOOTC_BACKEND=ostree
 LABEL bink.kubeadm-version=${KUBE_MINOR}
 LABEL bink.bootc-image=${BOOTC_IMAGE}
 LABEL bink.bootc-image-digest=${BOOTC_DIGEST}
+LABEL bink.bootc-backend=${BOOTC_BACKEND}
 COPY --from=builder /output/disk.qcow2 /disk.qcow2
 COPY --from=builder /output/images.txt /images.txt
