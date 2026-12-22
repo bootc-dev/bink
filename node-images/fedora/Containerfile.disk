@@ -9,7 +9,7 @@ RUN git clone https://github.com/bootc-dev/bcvk.git /bcvk && \
     cargo build --release --manifest-path /bcvk/Cargo.toml
 
 FROM quay.io/fedora/fedora-minimal:${FEDORA_VERSION} AS builder
-RUN dnf install -y --setopt=install_weak_deps=0 qemu-kvm qemu-img virtiofsd podman binutils openssh && dnf clean all
+RUN dnf install -y --setopt=install_weak_deps=0 qemu-kvm-core qemu-img guestfs-tools virtiofsd podman binutils openssh && dnf clean all
 COPY --from=bcvk-builder /bcvk/target/release/bcvk /usr/local/bin/bcvk
 RUN printf '[containers]\nnetns="host"\ncgroups="disabled"\n[engine]\ncgroup_manager="cgroupfs"\n' \
     > /etc/containers/containers.conf
@@ -22,6 +22,9 @@ ARG LOG_DIR=/tmp/bcvk-logs
 ARG BCVK_EXTRA_ARGS=""
 ENV CONTAINERS_STORAGE_CONF=/tmp/storage.conf
 ENV RUST_LOG=debug
+# Files deleted during the install leave their data in the qcow2 file. bootc
+# trims the disk at the end, but QEMU ignores that because bcvk attaches the
+# disk without discard=unmap. So trim it here, then compress it.
 RUN mkdir -p /output ${LOG_DIR} && \
     printf "[storage]\ndriver = \"overlay\"\ngraphroot = \"${STORAGE_PATH}\"\n" > $CONTAINERS_STORAGE_CONF && \
     bcvk to-disk -K \
@@ -35,7 +38,11 @@ RUN mkdir -p /output ${LOG_DIR} && \
     --log-dir journal,console=${LOG_DIR} \
     ${BCVK_EXTRA_ARGS} \
     ${BOOTC_IMAGE} \
-    /output/disk.qcow2
+    /output/disk.qcow2 && \
+    LIBGUESTFS_BACKEND=direct virt-sparsify --in-place /output/disk.qcow2 && \
+    qemu-img convert -c -O qcow2 -o compression_type=zstd /output/disk.qcow2 /output/disk-small.qcow2 && \
+    mv /output/disk-small.qcow2 /output/disk.qcow2 && \
+    rm -rf /var/tmp/.guestfs-* /var/tmp/.tmp*
 RUN podman run --rm ${BOOTC_IMAGE} kubeadm config images list > /output/images.txt
 
 FROM scratch
