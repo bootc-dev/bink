@@ -14,6 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
+	"github.com/bootc-dev/bink/internal/config"
 	"github.com/bootc-dev/bink/test/integration/helpers"
 )
 
@@ -306,7 +307,7 @@ var _ = Describe("Multi-Node Clusters", func() {
 				Containers: []corev1.Container{
 					{
 						Name:    "echo-server",
-						Image:   "busybox:latest",
+						Image:   config.TestBusyboxImage,
 						Command: []string{"sh", "-c", "echo 'hello from echo-server' > /tmp/index.html && httpd -f -p 8080 -h /tmp"},
 						Ports: []corev1.ContainerPort{
 							{ContainerPort: 8080},
@@ -351,7 +352,7 @@ var _ = Describe("Multi-Node Clusters", func() {
 				Containers: []corev1.Container{
 					{
 						Name:    "echo-client",
-						Image:   "busybox:latest",
+						Image:   config.TestBusyboxImage,
 						Command: []string{"sleep", "3600"},
 					},
 				},
