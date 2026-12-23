@@ -61,7 +61,7 @@ func runStop(ctx context.Context, logger *logrus.Logger, force, removeData bool)
 	// Find all cluster containers using label filtering
 	clusterName := viper.GetString("cluster.name")
 	if clusterName == "" {
-		clusterName = config.DefaultNetworkName
+		return fmt.Errorf("the cluster name must not be empty")
 	}
 
 	// Use label-based filtering for more robust cluster identification

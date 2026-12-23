@@ -61,7 +61,7 @@ Common workflows:
 
   # Tear down
   bink cluster stop --remove-data`,
-	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		if debug {
 			logrus.SetLevel(logrus.DebugLevel)
 			logrus.Debug("Debug logging enabled")
@@ -75,6 +75,13 @@ Common workflows:
 			FullTimestamp:    false,
 			DisableTimestamp: true,
 		})
+
+		// An empty name, such as from an unset shell variable, would select
+		// the default cluster or even the nodes of all clusters.
+		if viper.GetString("cluster.name") == "" {
+			return fmt.Errorf("the cluster name must not be empty; check --cluster-name, the BINK_* variables and the config file")
+		}
+		return nil
 	},
 }
 
