@@ -26,7 +26,7 @@ func newRemoveCmd() *cobra.Command {
 		Use:               "remove <node-name>",
 		Short:             "Remove a node from the cluster",
 		Long:              "Drain and remove a node from the Kubernetes cluster, then stop and remove its container",
-		Args:              cobra.ExactArgs(1),
+		Args:              nodeNameArg,
 		ValidArgsFunction: cli.CompleteNodeNames,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			logger := logrus.New()

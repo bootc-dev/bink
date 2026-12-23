@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/bootc-dev/bink/internal/cli"
 	"github.com/bootc-dev/bink/internal/config"
 	"github.com/bootc-dev/bink/internal/podman"
 )
@@ -22,6 +23,7 @@ func newListCmd() *cobra.Command {
 		Use:   "list",
 		Short: "List cluster nodes",
 		Long:  "List all cluster nodes and their status",
+		Args:  cli.NoArgs("use --cluster-name to select the cluster"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runList(cmd.Context(), showAll)
 		},

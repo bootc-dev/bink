@@ -36,6 +36,7 @@ This command:
 2. Gets the published port on the host
 3. Verifies API server reachability through HAProxy
 4. Generates a kubeconfig file configured to use localhost:<haproxy-port>`,
+		Args: cli.NoArgs("use --cluster-name to select the cluster"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			logger := logrus.New()
 			return RunExpose(cmd.Context(), logger, nodeName, kubeconfigPath)
