@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/bootc-dev/bink/internal/cli"
 	registrypkg "github.com/bootc-dev/bink/internal/registry"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -19,6 +20,7 @@ func newStopCmd() *cobra.Command {
 		Use:   "stop",
 		Short: "Stop and remove the local registries",
 		Long:  "Stop both local registry containers and remove the shared data volume. Use --auth to stop only the authenticated registry.",
+		Args:  cli.NoArgs("use --auth to stop only the authenticated registry"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			mgr, err := registrypkg.NewManager()
 			if err != nil {

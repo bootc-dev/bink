@@ -6,6 +6,7 @@ package registry
 import (
 	"fmt"
 
+	"github.com/bootc-dev/bink/internal/cli"
 	"github.com/bootc-dev/bink/internal/dns"
 	registrypkg "github.com/bootc-dev/bink/internal/registry"
 	"github.com/sirupsen/logrus"
@@ -20,6 +21,7 @@ func newUpdateCredentialsCmd() *cobra.Command {
 		Use:   "update-credentials",
 		Short: "Update the authenticated registry credentials",
 		Long:  "Update the credentials for the running authenticated registry without restarting it",
+		Args:  cli.NoArgs("use --registry-user, and enter the password when asked"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if registryPassword == "" {
 				p, err := readPassword()
