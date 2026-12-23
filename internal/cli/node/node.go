@@ -16,6 +16,8 @@ func NewNodeCmd() *cobra.Command {
 		Use:   "node",
 		Short: "Manage cluster nodes",
 		Long:  "Manage cluster nodes including adding workers and SSH access",
+		Args:  cobra.NoArgs,
+		RunE:  cli.ShowHelp,
 	}
 
 	cmd.AddCommand(newAddCmd())
