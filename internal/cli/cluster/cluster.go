@@ -5,6 +5,8 @@ package cluster
 
 import (
 	"github.com/spf13/cobra"
+
+	"github.com/bootc-dev/bink/internal/cli"
 )
 
 func NewClusterCmd() *cobra.Command {
@@ -12,6 +14,8 @@ func NewClusterCmd() *cobra.Command {
 		Use:   "cluster",
 		Short: "Manage Kubernetes cluster",
 		Long:  "Create, start, stop, and manage the Kubernetes cluster",
+		Args:  cobra.NoArgs,
+		RunE:  cli.ShowHelp,
 	}
 
 	cmd.AddCommand(newStartCmd())

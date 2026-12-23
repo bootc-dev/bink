@@ -24,3 +24,10 @@ func NoArgs(hint string) cobra.PositionalArgs {
 		}
 	}
 }
+
+// ShowHelp is the RunE of commands that only group subcommands. Cobra checks
+// Args only on commands that can run: without a RunE, an unknown subcommand
+// prints the help and exits 0.
+func ShowHelp(cmd *cobra.Command, args []string) error {
+	return cmd.Help()
+}
