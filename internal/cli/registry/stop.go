@@ -22,6 +22,10 @@ func newStopCmd() *cobra.Command {
 		Long:  "Stop both local registry containers and remove the shared data volume. Use --auth to stop only the authenticated registry.",
 		Args:  cli.NoArgs("use --auth to stop only the authenticated registry"),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("cluster-name") {
+				return fmt.Errorf("all clusters share the registries; leave out --cluster-name to stop them for all clusters")
+			}
+
 			mgr, err := registrypkg.NewManager()
 			if err != nil {
 				return fmt.Errorf("creating registry manager: %w", err)

@@ -147,7 +147,8 @@ available when valid credentials are supplied.
 
 The registries have fixed container names, host ports, and a shared Podman
 volume. They are shared infrastructure for every bink cluster using the same
-Podman instance, rather than resources owned by one cluster.
+Podman instance, rather than resources owned by one cluster. Therefore,
+`bink registry stop` affects every cluster and refuses `--cluster-name`.
 
 | Action | Result |
 | --- | --- |
