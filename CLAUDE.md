@@ -263,7 +263,7 @@ Bink reads config from (in order):
 4. Environment variables with `BINK_` prefix (e.g., `BINK_CLUSTER_NAME`)
 
 Global flags available on all commands:
-- `--cluster-name <name>` (default: `podman`); `bink registry stop` refuses it, because all clusters share the registries
+- `--cluster-name <name>` (default: `podman`, must not be empty); `bink registry stop` refuses it, because all clusters share the registries
 - `--verbose` / `-v`
 - `--debug`
 - `--config <path>`
