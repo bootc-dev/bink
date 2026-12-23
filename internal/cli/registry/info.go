@@ -6,6 +6,7 @@ package registry
 import (
 	"fmt"
 
+	"github.com/bootc-dev/bink/internal/cli"
 	registrypkg "github.com/bootc-dev/bink/internal/registry"
 	"github.com/spf13/cobra"
 	"go.podman.io/podman/v6/libpod/define"
@@ -15,6 +16,7 @@ func newInfoCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "info",
 		Short: "Show registry status and connection details",
+		Args:  cli.NoArgs("'bink registry info' always shows both registries"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			mgr, err := registrypkg.NewManager()
 			if err != nil {

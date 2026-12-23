@@ -6,6 +6,7 @@ package registry
 import (
 	"fmt"
 
+	"github.com/bootc-dev/bink/internal/cli"
 	registrypkg "github.com/bootc-dev/bink/internal/registry"
 	"github.com/spf13/cobra"
 )
@@ -19,6 +20,7 @@ func newStartCmd() *cobra.Command {
 		Use:   "start",
 		Short: "Start the local container registry",
 		Long:  "Start the shared local registry containers, creating them if they don't exist",
+		Args:  cli.NoArgs("use --auth with --registry-user to start only the authenticated registry"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if registryUser != "" && registryPassword == "" {
 				p, err := readPassword()

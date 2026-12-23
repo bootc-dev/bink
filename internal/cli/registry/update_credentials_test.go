@@ -14,6 +14,7 @@ func TestUpdateCredentialsRequiresUser(t *testing.T) {
 	cmd := newUpdateCredentialsCmd()
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
+	cmd.SetArgs([]string{})
 
 	g.Expect(cmd.Execute()).To(MatchError(ContainSubstring("required flag")))
 }
