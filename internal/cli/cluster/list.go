@@ -12,6 +12,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 
+	"github.com/bootc-dev/bink/internal/cli"
 	"github.com/bootc-dev/bink/internal/config"
 	"github.com/bootc-dev/bink/internal/podman"
 )
@@ -24,6 +25,7 @@ func newListCmd() *cobra.Command {
 		Long:  "List all running clusters and their node counts",
 		Example: `  # List all clusters and their status
   bink cluster list`,
+		Args: cli.NoArgs("'bink cluster list' always shows all clusters"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			logger := logrus.New()
 			return runClusterList(cmd.Context(), logger, nameOnly)

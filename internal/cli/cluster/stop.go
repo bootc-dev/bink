@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/bootc-dev/bink/internal/cli"
 	"github.com/bootc-dev/bink/internal/config"
 	"github.com/bootc-dev/bink/internal/network"
 	"github.com/bootc-dev/bink/internal/podman"
@@ -35,6 +36,7 @@ func newStopCmd() *cobra.Command {
 
   # Stop and remove all data (volumes, kubeconfig, SSH keys)
   bink cluster stop --cluster-name dev --remove-data`,
+		Args: cli.NoArgs("use --cluster-name to select the cluster"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			logger := logrus.New()
 			return runStop(cmd.Context(), logger, force, removeData)

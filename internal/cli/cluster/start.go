@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/bootc-dev/bink/internal/cli"
 	"github.com/bootc-dev/bink/internal/cli/api"
 	"github.com/bootc-dev/bink/internal/cluster"
 	"github.com/bootc-dev/bink/internal/config"
@@ -50,6 +51,7 @@ func newStartCmd() *cobra.Command {
 
   # Start a cluster with more memory and auto-expose the API
   bink cluster start --memory 4096 --expose ./kubeconfig`,
+		Args: cli.NoArgs("use --cluster-name to name the cluster"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			logger := logrus.New()
 			return runStart(cmd.Context(), logger, opts)
