@@ -46,7 +46,7 @@ func newAddCmd() *cobra.Command {
 
   # Add a control-plane node
   bink node add node2 --role control-plane`,
-		Args: cobra.ExactArgs(1),
+		Args: nodeNameArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			labels, err := parseLabels(opts.labelFlags)
 			if err != nil {
