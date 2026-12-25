@@ -1,13 +1,17 @@
 ARG FEDORA_VERSION=45
 FROM quay.io/fedora/fedora:${FEDORA_VERSION}
 
+# Use qemu-kvm-core because qemu-kvm also installs graphics and network storage
+# modules, which pull in LLVM, Mesa, GTK and Ceph. The VMs run without graphics
+# and on local disks, so they need none of these.
 RUN dnf install -y --setopt=install_weak_deps=0 \
 	libvirt-client \
 	libvirt-daemon \
 	libvirt-daemon-driver-qemu \
 	libvirt-daemon-driver-storage-core \
 	libvirt-daemon-driver-network \
-	qemu-kvm \
+	qemu-kvm-core \
+	qemu-img \
 	virt-install \
 	virtiofsd \
 	passt \

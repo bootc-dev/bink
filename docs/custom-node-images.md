@@ -169,7 +169,7 @@ Containerfile.disk  ->  qcow2 disk image  (bcvk to-disk)
 ```
 
 - **Stage 1** (`Containerfile`): Builds a bootc OCI image from `quay.io/fedora/fedora-bootc:45`. Uses `bootc-base-imagectl build-rootfs` with `--install` flags for packages (kubernetes, CRI-O, etc.). Validated with `bootc container lint`.
-- **Stage 2** (`Containerfile.disk`): Converts the bootc OCI image to a qcow2 disk using `bcvk to-disk`. The final container image contains only `/disk.qcow2` and `/images.txt`.
+- **Stage 2** (`Containerfile.disk`): Converts the bootc OCI image to a qcow2 disk using `bcvk to-disk`, then trims and compresses it. The final container image contains only `/disk.qcow2` and `/images.txt`.
 
 > **N.B.** If you need to run `podman build` directly instead of using the Makefile targets, you must pass the required privilege flags:
 >
