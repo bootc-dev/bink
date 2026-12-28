@@ -59,12 +59,12 @@ func newAddCmd() *cobra.Command {
 
 	cmd.Flags().StringVar(&opts.nodeImage, "node-image", config.DefaultNodeImage, "Container image containing base VM images")
 	cmd.Flags().StringVarP(&opts.role, "role", "r", "worker", "Node role: worker or control-plane")
-	cmd.Flags().IntVar(&opts.memory, "memory", 0, "VM memory in MB (0 = use role default: 1900 for control-plane, 768 for worker)")
+	cmd.Flags().IntVar(&opts.memory, "memory", 0, "VM memory in MB (0 = use role default: 1900 for control-plane, 768 for worker; 2000 for control-plane on composefs images)")
 	cmd.Flags().IntVar(&opts.maxMemory, "max-memory", 0, "VM max memory in MB for balloon (0 = use role default: 4096 for control-plane, 2048 for worker)")
 	cmd.Flags().BoolVar(&opts.hostNetworkPopulator, "host-network-populator", false, "Use host networking for the image populator container (fixes DNS in nested podman)")
 	cmd.Flags().StringArrayVarP(&opts.labelFlags, "label", "l", nil, "Node label in key=value format (can be specified multiple times)")
 	cmd.Flags().StringVar(&opts.targetImgRef, "target-imgref", "", "Override the bootc image reference tracked by the VM (e.g., registry.cluster.local:5000/node:latest)")
-	cmd.Flags().StringVar(&opts.bootFirmware, "boot-firmware", "", "Boot firmware for the VM (uefi or bios, default: bios)")
+	cmd.Flags().StringVar(&opts.bootFirmware, "boot-firmware", "", "Boot firmware for the VM (uefi or bios, default: bios, or uefi for composefs images)")
 
 	cmd.RegisterFlagCompletionFunc("role", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		return []string{"worker", "control-plane"}, cobra.ShellCompDirectiveNoFileComp
@@ -167,7 +167,16 @@ func runAdd(ctx context.Context, nodeName string, opts *addOptions, labels map[s
 		return fmt.Errorf("ensuring registry DNS entries: %w", err)
 	}
 
+	backend, err := cluster.GetBootcBackendFromImage(ctx, podmanClient, opts.nodeImage)
+	if err != nil {
+		return fmt.Errorf("getting bootc backend: %w", err)
+	}
+	if backend != "" {
+		logger.Infof("Bootc backend: %s", backend)
+	}
+
 	nodeOpts := []node.NodeOption{
+		node.WithBootcBackend(backend),
 		node.WithNodeImage(opts.nodeImage),
 		node.WithClusterName(clusterName),
 		node.WithMemory(opts.memory),

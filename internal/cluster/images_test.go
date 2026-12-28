@@ -284,3 +284,52 @@ func TestEnsureImagesVolume(t *testing.T) {
 		}
 	})
 }
+
+func TestGetBootcBackendFromImage(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("backend from label", func(t *testing.T) {
+		mock := &mockPodmanClient{
+			imageLabels: map[string]string{"bink.bootc-backend": "composefs"},
+		}
+		v, err := GetBootcBackendFromImage(ctx, mock, "node:disk-composefs")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if v != "composefs" {
+			t.Errorf("got %q, want %q", v, "composefs")
+		}
+	})
+
+	t.Run("missing label", func(t *testing.T) {
+		mock := &mockPodmanClient{
+			imageLabels: map[string]string{"bink.kubeadm-version": "1.35"},
+		}
+		v, err := GetBootcBackendFromImage(ctx, mock, "node:disk")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if v != "" {
+			t.Errorf("got %q, want empty", v)
+		}
+	})
+
+	t.Run("image not found", func(t *testing.T) {
+		mock := &mockPodmanClient{imageInspectErr: fmt.Errorf("image not known")}
+		v, err := GetBootcBackendFromImage(ctx, mock, "node:disk")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if v != "" {
+			t.Errorf("got %q, want empty", v)
+		}
+	})
+
+	t.Run("inspect error", func(t *testing.T) {
+		mock := &mockPodmanClient{imageInspectErr: fmt.Errorf("boom")}
+		_, err := GetBootcBackendFromImage(ctx, mock, "node:disk")
+		if !errors.Is(err, ErrImageInspect) {
+			t.Errorf("got %v, want ErrImageInspect", err)
+		}
+	})
+}

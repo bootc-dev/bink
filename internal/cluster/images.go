@@ -59,6 +59,21 @@ func GetKubeadmVersionFromImage(ctx context.Context, podmanClient PodmanClient, 
 	return "", fmt.Errorf("%w from node image %s: label %q not found and version cannot be inferred from the tag", ErrKubeadmVersionUnknown, nodeImage, config.LabelKubeadmVersion)
 }
 
+// GetBootcBackendFromImage inspects the node image and returns the bootc
+// backend from its label, or an empty string if the label is not present.
+func GetBootcBackendFromImage(ctx context.Context, podmanClient PodmanClient, nodeImage string) (string, error) {
+	labels, err := podmanClient.ImageInspectLabels(ctx, nodeImage)
+	switch {
+	case err == nil:
+		return labels[config.LabelBootcBackend], nil
+	case isImageNotFound(err):
+		logrus.Debugf("Image %s not available locally, no bootc backend label", nodeImage)
+		return "", nil
+	default:
+		return "", fmt.Errorf("%w %s: %w", ErrImageInspect, nodeImage, err)
+	}
+}
+
 func isImageNotFound(err error) bool {
 	msg := err.Error()
 	return strings.Contains(msg, "image not known") || strings.Contains(msg, "no such image")
