@@ -113,6 +113,10 @@ var _ = Describe("Cluster Lifecycle", func() {
 			failSession := helpers.RunCommand(failCmd)
 			Expect(failSession.ExitCode()).To(Equal(42), "SSH command should propagate the remote exit code")
 
+			By("Verifying the node cannot write to the shared image store")
+			_, err = helpers.SSHExecQuiet(clusterName, customNodeName, "sudo touch /var/mnt/cluster_images/from-node")
+			Expect(err).To(MatchError(ContainSubstring("Read-only file system")))
+
 			By("Verifying Calico CNI is running")
 			helpers.WaitForPodReady(kubeClient, "kube-system", "k8s-app=calico-node", 3*time.Minute)
 
