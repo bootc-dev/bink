@@ -4,13 +4,14 @@ Before=virtqemud.service
 
 [Service]
 Type=simple
-ExecStartPre=+/bin/bash -c 'mkdir -p /var/lib/libvirt/virtiofsd && chown qemu:qemu /var/lib/libvirt/virtiofsd /var/lib/cluster-images'
+ExecStartPre=+/bin/bash -c 'mkdir -p /var/lib/libvirt/virtiofsd && chown qemu:qemu /var/lib/libvirt/virtiofsd'
 User=qemu
 ExecStart=/usr/libexec/virtiofsd \
     --socket-path=/var/lib/libvirt/virtiofsd/virtiofsd.sock \
     --shared-dir=/var/lib/cluster-images \
     --sandbox=none \
-    --cache=auto
+    --cache=auto \
+    --readonly
 Restart=on-failure
 
 [Install]
